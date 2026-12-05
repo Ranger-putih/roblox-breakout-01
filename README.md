@@ -1,42 +1,64 @@
-[![make.fun](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+# Roblox Breakout — Undervisited Radar
+
+[![Bounty](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 [![Rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/Ranger-putih/roblox-breakout-01/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 [![Reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/Ranger-putih/roblox-breakout-01/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 
-# Undervisited Radar — Rank the Next Roblox Breakout
-
-Entry for make.fun's ["Undervisited Radar: Rank the Next Roblox Breakout"](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4) bounty ($500, 15 paid places).
-
-`main.py` (Python 3.13, stdlib only) reads one snapshot JSON from
-`<input>/<id>.in` and writes `{"ranked": [...]}` to `<output>/<id>.out`:
-up to 10 game ids under 25,000 visits predicted to pass 100,000 visits
-within 30 days.
+Entry for the make.fun bounty
+[Undervisited Radar: Rank the Next Roblox Breakout](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+($500): an offline program that reads one snapshot of Roblox game records
+and ranks the new titles under 25,000 visits most likely to pass 100,000
+visits within the following 30 days.
 
 ## How it works
 
-A logistic-regression model P(breakout) fitted on the kit's 12 practice
-snapshots (leave-one-case-out: avg nDCG 0.553, 9/12 pass at bar 0.4,
-2/3 dead weeks answered with an empty list). The key insight from the
-practice data: one-day spikes are the trap — they inflate last-day volume
-and then collapse. So the features are spike-robust:
+`main.py` (Python 3.13 standard library only, deterministic, no network)
+scores every eligible game with a logistic regression, P(breakout), over
+13 spike-robust features:
 
-- **Robust level**: median daily visits over the last 5 days (winsorized
-  at 3x the window median), not the mean or the last day.
-- **Winsorized trend**: log-linear slope on the spike-capped curve,
-  shrunk toward zero for young games (a slope fit on 2 days is noise).
-- **Spike detector**: the biggest adjacent log-jump inside the real
-  (post-release) days — breakouts stay under ~0.7, spike games reach 3+.
-- **Quality**: favorites ratio and session length (breakouts run
-  6–8.5% favorites vs 4–5% for the rest).
-- **Gap to 100k**: the daily growth the game still needs to close the
-  gap, compared against its shrunk trend (the "margin").
+- **Level** — mean daily visits over the last 5 days.
+- **Trend** — log-linear slope of the daily curve after winsorizing at
+  3x the median, shrunk toward 0 for young games (a slope from 2 days
+  of history is noise).
+- **Spike detector** — dispersion of the daily curve. The main trap is
+  the one-day spike: high-volume non-breakouts almost all have a single
+  giant day in the last 2–3 days and then collapse, while real breakouts
+  rise smoothly and steadily.
+- **Quality** — favorites ratio and average session length.
+- **Gap to 100k** — days of runway left at the current level, and the
+  daily growth still required versus the trend (margin).
 
-Selection: rank by P(breakout), include p >= 0.30 (max 10). If fewer
-than 2 games reach p >= 0.25 the week reads as dead and the answer is
-an empty list (a dead week only passes with an empty list). The dead-week
-gate does not apply to tiny snapshots with fewer than 10 eligible games.
+Selection: rank by P(breakout), include p ≥ 0.30, at most 10 picks. If
+fewer than 2 games reach p ≥ 0.25 the week reads as dead and the list is
+empty (a week where nothing breaks out is only passed by an empty list).
+The dead-week gate does not apply when the snapshot holds fewer than 10
+eligible games.
 
-Deterministic (no randomness, fixed tie-break by game id), ~0.1s per
-snapshot, no network, no stdout output — file I/O only.
+## Usage
+
+The program reads `/input/<id>.in` and writes `/output/<id>.out`
+(or the directories in `MAKEFUN_INPUT_DIR` / `MAKEFUN_OUTPUT_DIR`):
+
+```sh
+python3 main.py
+```
+
+A single case can also be run directly:
+
+```sh
+python3 main.py /input/p01.in /output/p01.out
+```
+
+Input is one JSON object, `{"snapshot_date": "YYYY-MM-DD", "games": [...]}`,
+each game with `id`, `name`, `creator`, `visits`, `favorites`,
+`avg_session_min`, `days_since_release`, and `daily_visits` (14 integers,
+oldest first). Output is `{"ranked": ["g123", "g45", ...]}`.
+
+## Validation
+
+Validated on the kit's 12 public practice snapshots (three quiet, three
+normal, three viral, three no-breakout weeks) plus the brief's example,
+using the kit's official scorer and a leave-one-case-out refit.
 
 ## License
 
