@@ -32,7 +32,8 @@ and then collapse. So the features are spike-robust:
 
 Selection: rank by P(breakout), include p >= 0.30 (max 10). If fewer
 than 2 games reach p >= 0.25 the week reads as dead and the answer is
-an empty list (a dead week only passes with an empty list).
+an empty list (a dead week only passes with an empty list). The dead-week
+gate does not apply to tiny snapshots with fewer than 10 eligible games.
 
 Deterministic (no randomness, fixed tie-break by game id), ~0.1s per
 snapshot, no network, no stdout output — file I/O only.
